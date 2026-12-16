@@ -1,4 +1,4 @@
-"""V1.1.12: plain-text, section-wise, fail-closed LLM report revision.
+"""Plain-text, section-wise, fail-closed LLM report revision.
 
 The model returns ordinary prose for each existing text field, never JSON.
 Python owns structure, review counters and audit invalidation. Evidence
@@ -11,8 +11,13 @@ import asyncio
 import json
 import re
 
-# Keep the established failure type and URL allowlist semantics.
-from .llm_revision_router import RevisionError, _urls
+class RevisionError(RuntimeError):
+    """The revision cannot be performed safely."""
+
+
+def _urls(value):
+    text = json.dumps(value, ensure_ascii=False, default=str)
+    return set(re.findall(r'''https?://[^\s<>\]"')]+''', text))
 
 
 _HEAD = re.compile(r"\A([ \t]{0,3}#{1,6}[ \t]+[^\r\n]+\r?\n(?:[ \t]*\r?\n)?)")
@@ -98,7 +103,7 @@ def _make_context(state):
     if not isinstance(task, dict) or not task.get("model"):
         raise RevisionError("Revision model is not configured")
     count = state.get("fact_check_revision_count")
-    limit = task.get("max_fact_check_revisions", 1)
+    limit = task.get("max_fact_check_revisions", 3)
     if type(count) is not int or type(limit) is not int or limit < 1 or not 1 <= count <= limit:
         raise RevisionError("Revision count or limit invalid")
 

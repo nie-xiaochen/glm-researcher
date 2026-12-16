@@ -1,0 +1,22 @@
+{
+  "query": "How does conditional routing work in LangGraph agent workflows?",
+  "model": "glm-5.1",
+  "source": "web",
+  "max_sections": 3,
+  "max_plan_revisions": 3,
+  "max_draft_revisions": 3,
+  "max_fact_check_revisions": 1,
+  "include_human_feedback": false,
+  "follow_guidelines": true,
+  "guidelines": [
+    "Answer the research question with concrete examples.",
+    "Support technical claims with public HTTPS sources.",
+    "Write the report in English."
+  ],
+  "publish_formats": {
+    "markdown": true,
+    "pdf": false,
+    "docx": false
+  },
+  "verbose": true
+}

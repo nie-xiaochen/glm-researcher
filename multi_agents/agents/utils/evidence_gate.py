@@ -87,19 +87,17 @@ def make_evidence_update(state, result):
 
     count = state.get("fact_check_revision_count", 0)
 
-    if not isinstance(count, int) or count < 0:
+    if type(count) is not int or count < 0:
         raise EvidenceGateError("修订次数状态不合法")
 
     return {
         **result,
         "fact_check_notes": (
-            "Evidence Verifier 未通过，请修改：\\n"
+            "Evidence Verifier 未通过，请修改：\n"
             "必须区分来源中的最佳实践建议与实际运行保证。"
-            "例如，'建议保持路由函数纯净'不能推导出"
-            "'修改状态一定会被忽略'。\\n"
             "无法由来源原文直接支持的断言，请删除或弱化；"
-            "不要在修订时引入新的未经核验的技术结论。\\n"
-            "逐条处理以下问题：\\n"
+            "不要在修订时引入新的未经核验的技术结论。\n"
+            "逐条处理以下问题：\n"
             + "\n\n".join(problems)
         ),
         "fact_check_revision_count": count + 1,

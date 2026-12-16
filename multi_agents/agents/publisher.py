@@ -5,7 +5,7 @@ from .utils.file_formats import \
 
 from .utils.views import print_agent_output
 
-# The LangGraph entry point (multi_agents/agent.py) never sets publish_formats. :-)
+# Markdown is required by the citation-trace publication guard.
 DEFAULT_PUBLISH_FORMATS = {"markdown": True}
 
 

@@ -59,7 +59,7 @@ Real-time streaming and logging:
 
 1. **Install MCP Dependencies**:
    ```bash
-   pip install langchain-mcp-adapters
+   pip install -e ".[mcp]"
    ```
 
 2. **Setup MCP Server**: You need at least one MCP server to connect to. This could be:
@@ -207,7 +207,7 @@ class CustomResearchSkill(MCPResearchSkill):
 
 1. **Import Error**: `langchain-mcp-adapters not installed`
    ```bash
-   pip install langchain-mcp-adapters
+   pip install -e ".[mcp]"
    ```
 
 2. **Connection Failed**: Check server URL and authentication

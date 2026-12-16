@@ -1,90 +1,106 @@
-from dotenv import load_dotenv
-import sys
-import os
-import uuid
-
-# Load project-local environment configuration before evaluating any optional
-# tracing/instrumentation gates below.
-load_dotenv()
-
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
-# Optional Monocle observability, gated by MONOCLE_TRACING (mirrors the LangSmith
-# toggle below). Runs before the framework imports so Monocle instruments them as
-# they load. The app owns MONOCLE_EXPORTERS: it validates the selection, then
-# forwards the raw comma-separated string to Monocle. No-op when unset.
-if os.environ.get("MONOCLE_TRACING", "").strip().lower() in ("1", "true", "yes", "on"):
-    _exporters = os.environ.get("MONOCLE_EXPORTERS", "").strip() or "file"
-    _allowed = ("file", "console", "okahu", "s3", "blob", "gcs")
-    _selected = [e.strip() for e in _exporters.split(",") if e.strip()]
-    _unknown = [e for e in _selected if e not in _allowed]
-    if _unknown:
-        raise ValueError(
-            f"MONOCLE_EXPORTERS has unknown exporter(s): {', '.join(_unknown)}. "
-            f"Allowed: {', '.join(_allowed)}."
-        )
-    if "okahu" in _selected and not os.environ.get("OKAHU_API_KEY"):
-        raise ValueError("Monocle 'okahu' exporter is selected but OKAHU_API_KEY is not set.")
-    try:
-        from monocle_apptrace import setup_monocle_telemetry
-    except ImportError as exc:
-        raise RuntimeError(
-            "MONOCLE_TRACING is enabled but monocle_apptrace is not installed. "
-            'Install the "monocle" extra: pip install "gpt-researcher[monocle]".'
-        ) from exc
-    setup_monocle_telemetry(workflow_name="gpt-researcher", monocle_exporters_list=_exporters)
-
-from multi_agents.agents import ChiefEditorAgent
+"""Command-line and programmatic research entry points."""
+import argparse
 import asyncio
 import json
-from gpt_researcher.utils.enum import Tone
+import os
+from pathlib import Path
+import uuid
 
-# Run with LangSmith if API key is set
-if os.environ.get("LANGCHAIN_API_KEY"):
-    os.environ["LANGCHAIN_TRACING_V2"] = "true"
+DEFAULT_TASK = Path(__file__).with_name("task.json")
+EXAMPLE_TASK = Path(__file__).with_name("task.example.json")
 
-def open_task():
-    # Get the directory of the current script
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    # Construct the absolute path to task.json
-    task_json_path = os.path.join(current_dir, 'task.json')
-    
-    with open(task_json_path, 'r') as f:
-        task = json.load(f)
 
-    if not task:
-        raise Exception("No task found. Please ensure a valid task.json file is present in the multi_agents directory and contains the necessary task information.")
+def configure_environment():
+    from dotenv import load_dotenv
+    load_dotenv()
+    if os.environ.get("MONOCLE_TRACING", "").strip().lower() in ("1", "true", "yes", "on"):
+        _exporters = os.environ.get("MONOCLE_EXPORTERS", "").strip() or "file"
+        _allowed = ("file", "console", "okahu", "s3", "blob", "gcs")
+        _selected = [e.strip() for e in _exporters.split(",") if e.strip()]
+        _unknown = [e for e in _selected if e not in _allowed]
+        if _unknown:
+            raise ValueError(
+                f"MONOCLE_EXPORTERS has unknown exporter(s): {', '.join(_unknown)}. "
+                f"Allowed: {', '.join(_allowed)}."
+            )
+        if "okahu" in _selected and not os.environ.get("OKAHU_API_KEY"):
+            raise ValueError("Monocle 'okahu' exporter is selected but OKAHU_API_KEY is not set.")
+        try:
+            from monocle_apptrace import setup_monocle_telemetry
+        except ImportError as exc:
+            raise RuntimeError(
+                "MONOCLE_TRACING is enabled but monocle_apptrace is not installed. "
+                'Install the "monocle" extra: pip install -e ".[monocle]".'
+            ) from exc
+        setup_monocle_telemetry(workflow_name="gpt-researcher", monocle_exporters_list=_exporters)
+    if os.environ.get("LANGCHAIN_API_KEY"):
+        os.environ["LANGCHAIN_TRACING_V2"] = "true"
 
-    # Override model with STRATEGIC_LLM if defined in environment
-    strategic_llm = os.environ.get("STRATEGIC_LLM")
-    if strategic_llm and ":" in strategic_llm:
-        # Extract the model name (part after the first colon)
-        model_name = strategic_llm.split(":", 1)[1]
-        task["model"] = model_name
-    elif strategic_llm:
-        task["model"] = strategic_llm
 
+def open_task(path=None, query=None):
+    """Load a task, apply environment overrides and validate the workflow contract."""
+    path = Path(path) if path is not None else DEFAULT_TASK
+    if not path.exists() and path == DEFAULT_TASK:
+        path = EXAMPLE_TASK
+    with path.open(encoding="utf-8") as stream:
+        task = json.load(stream)
+    if not isinstance(task, dict):
+        raise ValueError("Task must be a JSON object")
+    if query is not None:
+        task["query"] = query
+    if not isinstance(task.get("query"), str) or not task["query"].strip():
+        raise ValueError("Task query must be non-empty")
+    task["query"] = task["query"].strip()
+    strategic = os.getenv("STRATEGIC_LLM")
+    if strategic:
+        task["model"] = strategic.split(":", 1)[-1]
+    if not isinstance(task.get("model"), str) or not task["model"].strip():
+        raise ValueError("Configure task.model or STRATEGIC_LLM")
+    for key, default, minimum in (("max_sections", 3, 1),
+                                  ("max_plan_revisions", 3, 0),
+                                  ("max_draft_revisions", 3, 0),
+                                  ("max_fact_check_revisions", 3, 0)):
+        value = task.setdefault(key, default)
+        if type(value) is not int or value < minimum:
+            raise ValueError(f"{key} must be an integer >= {minimum}")
+    formats = task.setdefault("publish_formats", {"markdown": True})
+    if not isinstance(formats, dict) or formats.get("markdown") is not True:
+        raise ValueError("publish_formats.markdown must be true for citation tracing")
+    task.setdefault("source", "web")
+    task.setdefault("include_human_feedback", False)
+    task.setdefault("follow_guidelines", True)
+    task.setdefault("guidelines", [])
+    task.setdefault("verbose", True)
     return task
 
-async def run_research_task(query, websocket=None, stream_output=None, tone=Tone.Objective, headers=None):
-    task = open_task()
-    task["query"] = query
 
+async def run_research_task(query, websocket=None, stream_output=None, tone=None,
+                            headers=None, task_path=None):
+    configure_environment()
+    task = open_task(task_path, query=query)
+    from multi_agents.agents import ChiefEditorAgent
     chief_editor = ChiefEditorAgent(task, websocket, stream_output, tone, headers)
-    research_report = await chief_editor.run_research_task()
-
+    result = await chief_editor.run_research_task(task_id=str(uuid.uuid4()))
     if websocket and stream_output:
-        await stream_output("logs", "research_report", research_report, websocket)
+        await stream_output("logs", "research_report", result, websocket)
+    return result
 
-    return research_report
 
-async def main():
-    task = open_task()
+async def main(task_path=None, query=None):
+    configure_environment()
+    task = open_task(task_path, query=query)
+    from multi_agents.agents import ChiefEditorAgent
+    editor = ChiefEditorAgent(task)
+    return await editor.run_research_task(task_id=str(uuid.uuid4()))
 
-    chief_editor = ChiefEditorAgent(task)
-    research_report = await chief_editor.run_research_task(task_id=uuid.uuid4())
 
-    return research_report
+def cli():
+    parser = argparse.ArgumentParser(description="Evidence-verified multi-agent research")
+    parser.add_argument("--task", type=Path, help="JSON task configuration")
+    parser.add_argument("--query", help="Override the research topic")
+    args = parser.parse_args()
+    asyncio.run(main(args.task, args.query))
+
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    cli()

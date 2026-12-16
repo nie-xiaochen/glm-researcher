@@ -1,5 +1,5 @@
 import os
-import time
+import uuid
 import datetime
 from langgraph.graph import StateGraph, END
 # from langgraph.checkpoint.memory import MemorySaver
@@ -12,7 +12,6 @@ from .plan_review import (
 )
 from .fact_review import (
     DEFAULT_MAX_FACT_CHECK_REVISIONS,
-    MaxFactCheckRevisionsExceededError,
     route_fact_check,
 )
 
@@ -40,15 +39,14 @@ class ChiefEditorAgent:
         self.output_dir = self._create_output_directory()
 
     def _generate_task_id(self):
-        # Currently time based, but can be any unique identifier
-        return int(time.time())
+        return uuid.uuid4().hex[:12]
 
     def _create_output_directory(self):
         output_dir = "./outputs/" + \
             sanitize_filename(
                 f"run_{self.task_id}_{self.task.get('query')[0:40].strip()}")
 
-        os.makedirs(output_dir, exist_ok=True)
+        os.makedirs(output_dir, exist_ok=False)
         return output_dir
 
     def _initialize_agents(self):
