@@ -1,0 +1,43 @@
+{
+  "schema_version": "0.7.1",
+  "verdict": "pass",
+  "claim_count": 4,
+  "source_count": 4,
+  "citations": [
+    {
+      "claim_id": "C001",
+      "claim": "The add_conditional_edges() API decouples routing logic from node naming via path maps, and returning a value not present in the path map causes a ValueError or KeyError at runtime.",
+      "status": "supported",
+      "source_url": "https://machinelearningplus.com/gen-ai/langgraph-conditional-edges-routing-decisions",
+      "evidence_quote": "router hands back a value not in the path map, LangGraph throws a ValueError",
+      "verification_reason": "The source text explicitly states that path maps split routing logic from node naming, and confirms that returning a value not present in the path map causes a ValueError at runtime."
+    },
+    {
+      "claim_id": "C002",
+      "claim": "The Command object unifies state updates and routing, but if a node returns a Command and a static edge also exists from that node, both destinations will execute, potentially causing unintended parallel execution.",
+      "status": "supported",
+      "source_url": "https://mcpservers.org/zh-CN/agent-skills/langchain-ai/skills-benchmarks/langgraph-fundamentals",
+      "evidence_quote": "static edges defined with add_edge / addEdge still execute. If node_a returns Command(goto=\"node_c\") and you also have graph.add_edge(\"node_a\", \"node_b\") , both node_b and node_c will run.",
+      "verification_reason": "来源文本明确指出 Command 结合了状态更新和路由，并警告如果节点返回 Command 的同时存在静态边，两个目的地都会执行。"
+    },
+    {
+      "claim_id": "C003",
+      "claim": "Conditional edges can create cyclic patterns fundamental to agentic behavior, but explicit exit conditions (like a maximum iteration counter or quality threshold) are required to prevent indefinite execution.",
+      "status": "supported",
+      "source_url": "https://www.tutorialslogic.com/langgraph/conditional-workflows",
+      "evidence_quote": "Store `attempts`, `retry_count`, or `step_count` in state. Route to END when quality is good enough.",
+      "verification_reason": "The source text confirms that loops (cyclic patterns) are normal in agent-like graphs and explicitly states that explicit exit conditions such as iteration counters and quality thresholds are required to prevent indefinite execution or expensive failures."
+    },
+    {
+      "claim_id": "C004",
+      "claim": "The two-part routing model separates a classifier that writes semantic labels from a deterministic router that maps those labels to destination nodes, preventing the conflation of decision vocabulary with graph topology.",
+      "status": "supported",
+      "source_url": "https://www.educative.io/courses/langgraph-from-langchain-user-to-agent-builder/conditional-routing-patterns?preview=true",
+      "evidence_quote": "a classifier node that writes a label, a routing function that translates labels to node names using a mapping dictionary",
+      "verification_reason": "The source text explicitly describes the two-part routing model as separating a classifier that writes intent labels from a routing function that maps those labels to node names using a mapping dictionary, which prevents the coupling of labels to the graph structure."
+    }
+  ],
+  "report_files": [
+    "de768697548947c289a777cab6588237.md"
+  ]
+}
